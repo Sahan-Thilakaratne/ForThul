@@ -36,7 +36,7 @@
       title: "When the world feels heavy",
       icon: "flower",
       paragraphs: [
-        "Dearest Thul, even a rose closes its petals when the light grows thin. There is no shame in needing gentleness. You were never meant to hold the whole sky on your own.",
+        "Dearest Thulaa, even a rose closes its petals when the light grows thin. There is no shame in needing gentleness. You were never meant to hold the whole sky on your own.",
         "Put down what you can, just for this moment. Unclench your hands. Take one slow breath. The beautiful things in you have not vanished because today is difficult.",
         "I wish I could make the world softer at its edges. Until I can, let these words be a small shelter: you do not have to be unbreakable to be precious to me. You only have to be you.",
       ],
@@ -45,7 +45,7 @@
       title: "When you need to remember",
       icon: "orbit",
       paragraphs: [
-        "There are people we meet, and then there are people who quietly alter the light by which we see the world. You are that kind of wonder to me, Thul.",
+        "There are people we meet, and then there are people who quietly alter the light by which we see the world. You are that kind of wonder to me, Thulaa.",
         "If the years ever soften the details, remember the heart of it: you were never ordinary in my eyes. In the vastness of all that might have been, I am grateful that this life gave me you.",
         "I cannot fold forever into my hands and offer it to you. But here, in this small constellation of words, I have kept something true: in the deepest, most tender part of my heart, your name is written in gold.",
       ],
@@ -150,172 +150,6 @@
     }
   });
 
-  // A restrained, original piano-like soundscape, synthesized locally.
-  // No downloads, autoplay, microphone access, or third-party audio services.
-  const soundToggle = document.getElementById("sound-toggle");
-  const soundLabel = document.getElementById("sound-label");
-  let audioContext;
-  let master;
-  let enabled = false;
-  let audioBusy = false;
-  let audioTimer;
-  let nextNoteTime = 0;
-  let melodyIndex = 0;
-  const melody = [
-    [62, 2.4],
-    [69, 2.4],
-    [74, 3.6],
-    [72, 1.2],
-    [69, 3.6],
-    [65, 2.4],
-    [67, 3.6],
-    [null, 2.4],
-    [60, 2.4],
-    [67, 2.4],
-    [72, 3.6],
-    [69, 1.2],
-    [67, 3.6],
-    [64, 2.4],
-    [62, 4.8],
-    [null, 3.6],
-    [58, 2.4],
-    [65, 2.4],
-    [69, 3.6],
-    [67, 1.2],
-    [65, 3.6],
-    [62, 2.4],
-    [60, 3.6],
-    [null, 2.4],
-    [57, 2.4],
-    [64, 2.4],
-    [69, 3.6],
-    [67, 1.2],
-    [64, 3.6],
-    [60, 2.4],
-    [62, 6],
-    [null, 4.8],
-  ];
-  function setupAudio() {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContext)
-      throw new Error("Audio is not available in this browser.");
-    audioContext = new AudioContext();
-    master = audioContext.createGain();
-    master.gain.value = 0;
-    const lowpass = audioContext.createBiquadFilter();
-    lowpass.type = "lowpass";
-    lowpass.frequency.value = 2300;
-    const compressor = audioContext.createDynamicsCompressor();
-    master.connect(lowpass);
-    lowpass.connect(compressor);
-    compressor.connect(audioContext.destination);
-    const reverb = audioContext.createConvolver();
-    const length = Math.floor(audioContext.sampleRate * 3.8);
-    const impulse = audioContext.createBuffer(
-      2,
-      length,
-      audioContext.sampleRate,
-    );
-    for (let channel = 0; channel < 2; channel += 1) {
-      const data = impulse.getChannelData(channel);
-      let seed = 42 + channel;
-      for (let i = 0; i < length; i += 1) {
-        seed = (seed * 16807) % 2147483647;
-        data[i] = ((seed / 2147483647) * 2 - 1) * Math.pow(1 - i / length, 3.5);
-      }
-    }
-    reverb.buffer = impulse;
-    const wet = audioContext.createGain();
-    wet.gain.value = 0.22;
-    master.connect(reverb);
-    reverb.connect(wet);
-    wet.connect(compressor);
-  }
-  function playNote(midi, time, strength) {
-    const frequency = 440 * Math.pow(2, (midi - 69) / 12);
-    [1, 2, 3].forEach((harmonic, index) => {
-      const oscillator = audioContext.createOscillator();
-      const envelope = audioContext.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = frequency * harmonic;
-      envelope.gain.setValueAtTime(0, time);
-      envelope.gain.linearRampToValueAtTime(
-        strength * [0.17, 0.045, 0.012][index],
-        time + 0.018,
-      );
-      envelope.gain.exponentialRampToValueAtTime(
-        0.0001,
-        time + 4.8 - index * 0.6,
-      );
-      oscillator.connect(envelope);
-      envelope.connect(master);
-      oscillator.start(time);
-      oscillator.stop(time + 5);
-      oscillator.onended = () => {
-        oscillator.disconnect();
-        envelope.disconnect();
-      };
-    });
-  }
-  function scheduleAudio() {
-    if (!enabled || document.hidden || audioContext.state !== "running") return;
-    while (nextNoteTime < audioContext.currentTime + 0.3) {
-      const item = melody[melodyIndex % melody.length];
-      if (item[0] !== null) {
-        playNote(item[0], nextNoteTime, 0.8);
-        if (melodyIndex % 8 === 0) playNote(item[0] - 12, nextNoteTime, 0.55);
-      }
-      nextNoteTime += item[1];
-      melodyIndex += 1;
-    }
-  }
-  function updateSoundButton() {
-    soundToggle.setAttribute("aria-pressed", String(enabled));
-    soundToggle.setAttribute(
-      "aria-label",
-      enabled
-        ? "Turn off the gentle piano soundscape"
-        : "Turn on the gentle piano soundscape",
-    );
-    soundLabel.textContent = enabled ? "Sound on" : "Sound off";
-  }
-  soundToggle.addEventListener("click", async () => {
-    if (audioBusy) return;
-    audioBusy = true;
-    try {
-      if (!audioContext) setupAudio();
-      if (!enabled) {
-        await audioContext.resume();
-        enabled = true;
-        master.gain.cancelScheduledValues(audioContext.currentTime);
-        master.gain.setTargetAtTime(0.65, audioContext.currentTime, 0.7);
-        nextNoteTime = audioContext.currentTime + 0.08;
-        scheduleAudio();
-        clearInterval(audioTimer);
-        audioTimer = setInterval(scheduleAudio, 150);
-      } else {
-        enabled = false;
-        master.gain.cancelScheduledValues(audioContext.currentTime);
-        master.gain.setTargetAtTime(0, audioContext.currentTime, 0.2);
-        clearInterval(audioTimer);
-      }
-      updateSoundButton();
-    } catch (error) {
-      enabled = false;
-      clearInterval(audioTimer);
-      if (audioContext) audioContext.close().catch(() => {});
-      audioContext = null;
-      updateSoundButton();
-      soundLabel.textContent = "Sound unavailable";
-      soundToggle.setAttribute(
-        "aria-label",
-        "Sound unavailable in this browser",
-      );
-    } finally {
-      audioBusy = false;
-    }
-  });
-
   // Slow, sparse stardust. Stops off-screen and respects reduced motion.
   const canvas = document.getElementById("stardust");
   const context = canvas.getContext("2d");
@@ -369,23 +203,7 @@
     else if (context) context.clearRect(0, 0, width, height);
   }
   window.addEventListener("resize", resizeStars, { passive: true });
-  document.addEventListener("visibilitychange", () => {
-    updateAnimation();
-    if (!audioContext || !enabled) return;
-    if (document.hidden) audioContext.suspend().catch(() => {});
-    else
-      audioContext
-        .resume()
-        .then(() => {
-          nextNoteTime = audioContext.currentTime + 0.08;
-          scheduleAudio();
-        })
-        .catch(() => {
-          enabled = false;
-          clearInterval(audioTimer);
-          updateSoundButton();
-        });
-  });
+  document.addEventListener("visibilitychange", updateAnimation);
   if (reducedMotion.addEventListener)
     reducedMotion.addEventListener("change", updateAnimation);
   resizeStars();

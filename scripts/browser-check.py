@@ -15,14 +15,16 @@ if not BROWSER:
         BROWSER = str(edge)
 
 with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(headless=True, executable_path=BROWSER)
+    browser = playwright.chromium.launch(headless=True, executable_path=BROWSER,
+                                        args=['--autoplay-policy=document-user-activation-required'])
     context = browser.new_context(viewport={'width': 1440, 'height': 1050}, device_scale_factor=1)
     context.add_init_script('''
         window.__audioContexts = [];
         if (window.AudioContext) {
             const Original = window.AudioContext;
             window.AudioContext = class extends Original {
-                constructor(...args) { super(...args); window.__audioContexts.push(this); }
+                constructor(...args) { super(...args); this.__oscillators = 0; window.__audioContexts.push(this); }
+                createOscillator() { this.__oscillators += 1; return super.createOscillator(); }
             };
         }
     ''')
@@ -34,9 +36,14 @@ with sync_playwright() as playwright:
     response = page.goto(URL)
     assert response.status == 200
     page.evaluate('document.fonts.ready')
-    assert page.title() == 'For Thul — A little infinity'
+    assert page.title() == 'For Thulaa — A little infinity'
     assert page.locator('h1').inner_text().replace('\n', ' ') == 'If you ever miss me, find me here.'
-    assert page.evaluate('window.__audioContexts.length') == 0, 'Audio must not autoplay'
+    page.wait_for_function('window.__audioContexts.length === 1')
+    assert page.locator('#sound-toggle').get_attribute('aria-pressed') == 'true', 'Music should be enabled by default'
+    assert page.locator('#sound-label').inner_text() == 'Tap for music'
+    assert page.evaluate('window.__audioContexts[0].state') == 'suspended', 'Blocked autoplay must wait for a gesture'
+    assert page.locator('.salutation').inner_text() == 'My dearest Thulaa,'
+    assert page.locator('.wordmark').inner_text().startswith('FOR THULAA')
     assert page.locator('.moon-frame img').evaluate('(image) => image.complete && image.naturalWidth > 0')
     assert page.evaluate("document.fonts.check('16px Cormorant') && document.fonts.check('16px Inter')")
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Desktop overflow'
@@ -46,6 +53,9 @@ with sync_playwright() as playwright:
     assert page.evaluate('''() => Array.from(document.querySelectorAll('a[href^="#"]'))
         .every(a => document.getElementById(a.hash.slice(1)))''')
     page.get_by_role('link', name='Read my letter').click()
+    page.wait_for_function('document.querySelector("#sound-toggle").dataset.state === "playing"')
+    assert page.evaluate('window.__audioContexts[0].state') == 'running', 'First interaction should start the music'
+    page.wait_for_function('window.__audioContexts[0].__oscillators >= 30')
     page.wait_for_function("location.hash === '#letter'")
     page.locator('.letter-paper').wait_for(state='visible')
 
@@ -81,12 +91,23 @@ with sync_playwright() as playwright:
     page.wait_for_function('(initial) => document.querySelector("#light-thought").innerText !== initial', arg=first_thought)
 
     sound = page.locator('#sound-toggle')
-    sound.click()
-    page.wait_for_function('document.querySelector("#sound-toggle").getAttribute("aria-pressed") === "true"')
-    assert page.evaluate('window.__audioContexts[0].state') == 'running'
+    assert sound.get_attribute('data-state') == 'playing'
     sound.click()
     assert sound.get_attribute('aria-pressed') == 'false'
-    assert page.locator('#sound-label').inner_text() == 'Sound off'
+    assert page.locator('#sound-label').inner_text() == 'Music off'
+    page.locator('#light-button').click()
+    assert sound.get_attribute('aria-pressed') == 'false', 'Other interactions must respect an explicit mute'
+    page.wait_for_function('window.__audioContexts[0].state === "suspended"')
+    sound.click()
+    page.wait_for_function('document.querySelector("#sound-toggle").dataset.state === "playing"')
+    assert page.evaluate('window.__audioContexts[0].state') == 'running'
+    # Hiding the page pauses playback, and returning resumes it if not muted.
+    page.evaluate('''Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+        document.dispatchEvent(new Event("visibilitychange"));''')
+    page.wait_for_function('window.__audioContexts[0].state === "suspended"')
+    page.evaluate('''Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+        document.dispatchEvent(new Event("visibilitychange"));''')
+    page.wait_for_function('document.querySelector("#sound-toggle").dataset.state === "playing"')
 
     widths = [320, 375, 390, 600, 768, 1024, 1440]
     for width in widths:
@@ -129,7 +150,7 @@ with sync_playwright() as playwright:
     unavailable = no_audio.new_page()
     unavailable.goto(URL)
     unavailable.locator('#sound-toggle').click()
-    assert unavailable.locator('#sound-label').inner_text() == 'Sound unavailable'
+    assert unavailable.locator('#sound-label').inner_text() == 'No audio'
     assert unavailable.locator('#sound-toggle').get_attribute('aria-pressed') == 'false'
 
     no_js = browser.new_context(java_script_enabled=False, viewport={'width': 390, 'height': 844})
@@ -140,8 +161,18 @@ with sync_playwright() as playwright:
     assert not failed, failed
     assert not external, external
     print(json.dumps({'result': 'passed', 'responsive_widths': widths, 'dialog_checks': 3,
-                      'audio': 'opt-in, toggle, and unavailable fallback passed',
+                      'audio': 'default enabled, first gesture, active score, mute, visibility pause, and unavailable fallback passed',
                       'accessibility': 'dialog focus, Escape, reduced motion, and no-JS letter passed',
                       'runtime_errors': errors, 'failed_requests': failed, 'external_requests': external,
                       'screenshots': str(OUTPUT)}, indent=2))
+    # In an autoplay-allowed browser, music must begin without any input.
+    autoplay_browser = playwright.chromium.launch(headless=True, executable_path=BROWSER,
+                                                  args=['--autoplay-policy=no-user-gesture-required'])
+    automatic = autoplay_browser.new_page()
+    automatic.goto(URL)
+    automatic.wait_for_function('document.querySelector("#sound-toggle").dataset.state === "playing"')
+    assert automatic.locator('#sound-label').inner_text() == 'Music on'
+    automatic.locator('#sound-toggle').click()
+    assert automatic.locator('#sound-label').inner_text() == 'Music off'
+    autoplay_browser.close()
     browser.close()

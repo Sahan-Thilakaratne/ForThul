@@ -199,7 +199,7 @@ svg {
 .sound-bars i:nth-child(3) {
   height: 14px;
 }
-.sound-toggle[aria-pressed="true"] .sound-bars i {
+.sound-toggle[data-state="playing"] .sound-bars i {
   animation: sound 1.2s ease-in-out infinite alternate;
 }
 .sound-bars i:nth-child(2) {

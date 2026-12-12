@@ -12,10 +12,10 @@ function copy(source, target) {
   } else fs.copyFileSync(source, target);
 }
 fs.mkdirSync(output, { recursive: true });
-["index.html", "styles.css", "app.js", "assets"].forEach((name) =>
+["index.html", "styles.css", "app.js", "music.js", "assets"].forEach((name) =>
   copy(path.join(root, name), path.join(output, name)),
 );
 fs.writeFileSync(path.join(output, ".nojekyll"), "");
 console.log(
-  "Built For Thul in dist/. All assets are self-hosted; no runtime dependencies.",
+  "Built For Thulaa in dist/. All assets are self-hosted; no runtime dependencies.",
 );

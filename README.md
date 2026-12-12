@@ -1,6 +1,6 @@
-# For Thul — A little infinity
+# For Thulaa — A little infinity
 
-An intimate, responsive love letter: antique gold, a painted moonlit garden, original poetry, three small letters to open, a star that offers a tender thought, and an optional original piano-like soundscape.
+An intimate, responsive love letter: antique gold, a painted moonlit garden, original poetry, three small letters to open, a star that offers a tender thought, and an original piano miniature with flowing accompaniment and soft strings.
 
 ## Run locally
 
@@ -17,9 +17,9 @@ npm run check
 npm run build
 ```
 
-`dist/` contains the deployable site. All links are relative so the page works under the GitHub Pages repository path. Fonts and artwork are self-hosted. Audio is generated in the browser and only starts when the visitor chooses **Sound off**. It pauses when the tab is hidden. Reduced motion preferences disable animation. The page has no analytics, cookies, trackers, forms, or external runtime requests.
+`dist/` contains the deployable site. All links are relative so the page works under the GitHub Pages repository path. Fonts and artwork are self-hosted. Music is generated in the browser and enabled by default. It starts automatically where permitted; browsers that require interaction show **Tap for music** and begin on the first tap or key press. The music button can mute or resume it. Music pauses when the tab is hidden, and an explicit mute is respected during later interactions. Reduced motion preferences disable animation. The page has no analytics, cookies, trackers, forms, or external runtime requests.
 
-Optional browser verification (with the local server running): install Python's `playwright` package, run `python -m playwright install chromium`, then run `python scripts/browser-check.py`. On Windows it can use an existing Microsoft Edge installation. The checks cover seven screen widths, all letters, keyboard focus, the star interaction, opt-in audio, reduced motion, and reading without JavaScript. Screenshots are saved to the ignored `test-results/` directory.
+Optional browser verification (with the local server running): install Python's `playwright` package, run `python -m playwright install chromium`, then run `python scripts/browser-check.py`. On Windows it can use an existing Microsoft Edge installation. The checks cover seven screen widths, all letters, keyboard focus, the star interaction, autoplay and first-interaction playback, mute, reduced motion, and reading without JavaScript. Screenshots are saved to the ignored `test-results/` directory.
 
 ## GitHub Pages
 
@@ -35,6 +35,7 @@ GitHub Pages for a private repository requires an eligible paid GitHub plan. The
 
 - Edit the main letter and signature in `index.html`.
 - Edit the three little letters and star thoughts in `app.js`.
+- Edit the 16-bar piano score, soft strings, tempo, and playback controls in `music.js`.
 - Change the colors, typography, spacing, and motion in `styles.css`.
 - Replace `assets/moon-garden.webp` with another artwork if desired.
 

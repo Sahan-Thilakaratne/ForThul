@@ -1,4 +1,4 @@
-name: Publish For Thul
+name: Publish For Thulaa
 
 on:
   push:

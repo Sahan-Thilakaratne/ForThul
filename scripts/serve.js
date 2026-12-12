@@ -52,5 +52,5 @@ http
     });
   })
   .listen(port, "127.0.0.1", () =>
-    console.log(`For Thul is ready at http://127.0.0.1:${port}/ForThul/`),
+    console.log(`For Thulaa is ready at http://127.0.0.1:${port}/ForThul/`),
   );
