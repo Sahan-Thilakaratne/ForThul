@@ -97,6 +97,11 @@ with sync_playwright() as playwright:
         assert page.locator('#sound-toggle').is_visible()
         assert page.locator('.button-gold').is_visible()
         assert page.locator('.moon-frame img').is_visible()
+        if width <= 600:
+            assert page.locator('[data-note="night"] .card-title').inner_text() == 'When the night feels long'
+            assert page.locator('[data-note="heavy"] .card-title').inner_text() == 'When the world feels heavy'
+            assert page.locator('[data-note="remember"] .card-title').inner_text() == 'When you need to remember'
+            assert 'quiet, you remain.' in page.locator('#letter-title').inner_text()
         if width == 390:
             # Scroll the real page to exercise every reveal before capturing
             # a full-page image; screenshots alone don't trigger intersections.
