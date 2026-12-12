@@ -47,7 +47,7 @@ with sync_playwright() as playwright:
         assert audio.evaluate('(audio) => audio.loop && audio.autoplay && audio.hasAttribute("playsinline")')
         assert page.evaluate('navigator.audioSession.type') == 'playback'
         # Start by tapping the music control, as reported by the user.
-        if page.locator('#sound-toggle').get_attribute('data-state') == 'playing':
+        if page.locator('#sound-toggle').get_attribute('data-state') in ['playing', 'loading']:
             page.locator('#sound-toggle').tap()
         page.locator('#sound-toggle').tap()
         page.wait_for_function('document.querySelector("#sound-toggle").dataset.state === "playing"')
