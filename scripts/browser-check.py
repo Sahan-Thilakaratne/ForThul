@@ -52,7 +52,7 @@ with sync_playwright() as playwright:
     # Every same-page navigation link has a real destination.
     assert page.evaluate('''() => Array.from(document.querySelectorAll('a[href^="#"]'))
         .every(a => document.getElementById(a.hash.slice(1)))''')
-    page.get_by_role('link', name='Read my letter').click()
+    page.get_by_role('link', name='My Letter').click()
     page.wait_for_function('document.querySelector("#sound-toggle").dataset.state === "playing"')
     assert page.evaluate('window.__audioContexts[0].state') == 'running', 'First interaction should start the music'
     page.wait_for_function('window.__audioContexts[0].__oscillators >= 30')
