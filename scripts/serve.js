@@ -11,6 +11,7 @@ const types = {
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
   ".woff2": "font/woff2",
+  ".mp3": "audio/mpeg",
 };
 http
   .createServer((request, response) => {
@@ -44,11 +45,41 @@ http
         response.end("Not found");
         return;
       }
-      response.writeHead(200, {
+      const headers = {
         "Content-Type": types[path.extname(file)] || "application/octet-stream",
         "Cache-Control": "no-cache",
-      });
-      fs.createReadStream(file).pipe(response);
+        "Accept-Ranges": "bytes",
+        "Content-Length": stat.size,
+      };
+      let start = 0;
+      let end = stat.size - 1;
+      let status = 200;
+      if (request.headers.range) {
+        const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range);
+        if (range) {
+          if (!range[1]) start = Math.max(0, stat.size - Number(range[2]));
+          else start = Number(range[1]);
+          if (range[1] && range[2]) end = Math.min(end, Number(range[2]));
+        }
+        if (
+          !range ||
+          (!range[1] && !range[2]) ||
+          !Number.isSafeInteger(start) ||
+          !Number.isSafeInteger(end) ||
+          start > end ||
+          start >= stat.size
+        ) {
+          response.writeHead(416, { "Content-Range": `bytes */${stat.size}` });
+          response.end();
+          return;
+        }
+        status = 206;
+        headers["Content-Range"] = `bytes ${start}-${end}/${stat.size}`;
+        headers["Content-Length"] = end - start + 1;
+      }
+      response.writeHead(status, headers);
+      if (request.method === "HEAD") response.end();
+      else fs.createReadStream(file, { start, end }).pipe(response);
     });
   })
   .listen(port, "127.0.0.1", () =>

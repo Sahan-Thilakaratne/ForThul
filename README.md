@@ -17,9 +17,11 @@ npm run check
 npm run build
 ```
 
-`dist/` contains the deployable site. All links are relative so the page works under the GitHub Pages repository path. Fonts and artwork are self-hosted. Music is generated in the browser and enabled by default. It starts automatically where permitted; browsers that require interaction show **Tap for music** and begin on the first tap or key press. The music button can mute or resume it. Music pauses when the tab is hidden, and an explicit mute is respected during later interactions. Reduced motion preferences disable animation. The page has no analytics, cookies, trackers, forms, or external runtime requests.
+`dist/` contains the deployable site. All links are relative so the page works under the GitHub Pages repository path. Fonts, artwork, and the original music track are self-hosted. Music uses the phone's native media player rather than a live Web Audio context. It is enabled by default and starts automatically where permitted; browsers that require interaction show **Tap for music** and begin on the first tap or key press. The music button can mute or resume it, and only shows **Music on** after a native `playing` event. Loading failures offer a retry. Music pauses when the tab is hidden, and an explicit mute is respected during later interactions. Reduced motion preferences disable animation. The page has no analytics, cookies, trackers, forms, or external runtime requests.
 
 Optional browser verification (with the local server running): install Python's `playwright` package, run `python -m playwright install chromium`, then run `python scripts/browser-check.py`. On Windows it can use an existing Microsoft Edge installation. The checks cover seven screen widths, all letters, keyboard focus, the star interaction, autoplay and first-interaction playback, mute, reduced motion, and reading without JavaScript. Screenshots are saved to the ignored `test-results/` directory.
+
+For phone audio checks, also install Playwright's WebKit browser (`python -m playwright install webkit`) and run `python scripts/mobile-music-check.py`. This checks native decoding, touch controls, looping, mute, recovery, retry, and byte-range delivery in Chromium and WebKit with an iPhone profile. Emulation cannot confirm a physical phone's speaker output.
 
 ## GitHub Pages
 
@@ -35,7 +37,8 @@ GitHub Pages for a private repository requires an eligible paid GitHub plan. The
 
 - Edit the main letter and signature in `index.html`.
 - Edit the three little letters and star thoughts in `app.js`.
-- Edit the 16-bar piano score, soft strings, tempo, and playback controls in `music.js`.
+- Edit playback controls in `music.js`.
+- Edit the original 16-bar piano score, soft strings, and tempo in `scripts/compose-music.js`. Regenerate `assets/audio/moonlight.mp3` with `python scripts/render-music.py` (optional authoring dependencies: Python Playwright, Chromium or Edge, and FFmpeg). The score is rendered offline and normalized for clear playback on phone speakers.
 - Change the colors, typography, spacing, and motion in `styles.css`.
 - Replace `assets/moon-garden.webp` with another artwork if desired.
 

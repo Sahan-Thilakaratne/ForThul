@@ -18,16 +18,6 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(headless=True, executable_path=BROWSER,
                                         args=['--autoplay-policy=document-user-activation-required'])
     context = browser.new_context(viewport={'width': 1440, 'height': 1050}, device_scale_factor=1)
-    context.add_init_script('''
-        window.__audioContexts = [];
-        if (window.AudioContext) {
-            const Original = window.AudioContext;
-            window.AudioContext = class extends Original {
-                constructor(...args) { super(...args); this.__oscillators = 0; window.__audioContexts.push(this); }
-                createOscillator() { this.__oscillators += 1; return super.createOscillator(); }
-            };
-        }
-    ''')
     page = context.new_page()
     errors, failed, external = [], [], []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -38,10 +28,10 @@ with sync_playwright() as playwright:
     page.evaluate('document.fonts.ready')
     assert page.title() == 'For Thulaa — A little infinity'
     assert page.locator('h1').inner_text().replace('\n', ' ') == 'If you ever miss me, find me here.'
-    page.wait_for_function('window.__audioContexts.length === 1')
+    page.locator('#love-music').wait_for(state='attached')
     assert page.locator('#sound-toggle').get_attribute('aria-pressed') == 'true', 'Music should be enabled by default'
     assert page.locator('#sound-label').inner_text() == 'Tap for music'
-    assert page.evaluate('window.__audioContexts[0].state') == 'suspended', 'Blocked autoplay must wait for a gesture'
+    assert page.locator('#love-music').evaluate('(audio) => audio.paused'), 'Blocked autoplay must wait for a gesture'
     assert page.locator('.salutation').inner_text() == 'My dearest Thulaa,'
     assert page.locator('.wordmark').inner_text().startswith('FOR THULAA')
     assert page.locator('.moon-frame img').evaluate('(image) => image.complete && image.naturalWidth > 0')
@@ -54,8 +44,8 @@ with sync_playwright() as playwright:
         .every(a => document.getElementById(a.hash.slice(1)))''')
     page.get_by_role('link', name='My Letter').click()
     page.wait_for_function('document.querySelector("#sound-toggle").dataset.state === "playing"')
-    assert page.evaluate('window.__audioContexts[0].state') == 'running', 'First interaction should start the music'
-    page.wait_for_function('window.__audioContexts[0].__oscillators >= 30')
+    page.wait_for_function('document.querySelector("#love-music").currentTime > .1')
+    assert page.locator('#love-music').evaluate('(audio) => !audio.paused && !audio.error'), 'First interaction should start the music'
     page.wait_for_function("location.hash === '#letter'")
     page.locator('.letter-paper').wait_for(state='visible')
 
@@ -97,14 +87,14 @@ with sync_playwright() as playwright:
     assert page.locator('#sound-label').inner_text() == 'Music off'
     page.locator('#light-button').click()
     assert sound.get_attribute('aria-pressed') == 'false', 'Other interactions must respect an explicit mute'
-    page.wait_for_function('window.__audioContexts[0].state === "suspended"')
+    assert page.locator('#love-music').evaluate('(audio) => audio.paused')
     sound.click()
     page.wait_for_function('document.querySelector("#sound-toggle").dataset.state === "playing"')
-    assert page.evaluate('window.__audioContexts[0].state') == 'running'
+    assert page.locator('#love-music').evaluate('(audio) => !audio.paused')
     # Hiding the page pauses playback, and returning resumes it if not muted.
     page.evaluate('''Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
         document.dispatchEvent(new Event("visibilitychange"));''')
-    page.wait_for_function('window.__audioContexts[0].state === "suspended"')
+    assert page.locator('#love-music').evaluate('(audio) => audio.paused')
     page.evaluate('''Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
         document.dispatchEvent(new Event("visibilitychange"));''')
     page.wait_for_function('document.querySelector("#sound-toggle").dataset.state === "playing"')
@@ -150,8 +140,9 @@ with sync_playwright() as playwright:
     unavailable = no_audio.new_page()
     unavailable.goto(URL)
     unavailable.locator('#sound-toggle').click()
-    assert unavailable.locator('#sound-label').inner_text() == 'No audio'
-    assert unavailable.locator('#sound-toggle').get_attribute('aria-pressed') == 'false'
+    unavailable.wait_for_function('document.querySelector("#sound-toggle").dataset.state === "playing"')
+    unavailable.wait_for_function('document.querySelector("#love-music").currentTime > .1')
+    assert unavailable.locator('#sound-label').inner_text() == 'Music on', 'Music must work without Web Audio'
 
     no_js = browser.new_context(java_script_enabled=False, viewport={'width': 390, 'height': 844})
     static_page = no_js.new_page()
@@ -161,7 +152,7 @@ with sync_playwright() as playwright:
     assert not failed, failed
     assert not external, external
     print(json.dumps({'result': 'passed', 'responsive_widths': widths, 'dialog_checks': 3,
-                      'audio': 'default enabled, first gesture, active score, mute, visibility pause, and unavailable fallback passed',
+                      'audio': 'native playback, first gesture, mute, visibility pause, and no Web Audio dependency passed',
                       'accessibility': 'dialog focus, Escape, reduced motion, and no-JS letter passed',
                       'runtime_errors': errors, 'failed_requests': failed, 'external_requests': external,
                       'screenshots': str(OUTPUT)}, indent=2))
