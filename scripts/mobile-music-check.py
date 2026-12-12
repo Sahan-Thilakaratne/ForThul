@@ -16,7 +16,7 @@ report = []
 # Safari requests ranges when inspecting and seeking an audio file.
 response = urlopen(Request(url + 'assets/audio/moonlight.mp3', headers={'Range': 'bytes=0-127'}))
 assert response.status == 206
-assert response.headers['Content-Type'].startswith('audio/mpeg')
+assert response.headers['Content-Type'].split(';')[0] in ['audio/mpeg', 'audio/mp3']
 assert response.headers['Content-Range'].startswith('bytes 0-127/')
 assert len(response.read()) == 128
 
